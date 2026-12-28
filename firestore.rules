@@ -1,0 +1,168 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data) {
+      return data.userId is string
+        && data.userId == request.auth.uid
+        && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string
+        && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string
+        && data.email.size() >= 5 && data.email.size() <= 160
+        && data.organization is string
+        && data.organization.size() <= 120
+        && data.role == 'analyst'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: NewsAnalysis
+    function isValidNewsAnalysis(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.headline is string
+        && data.headline.size() >= 1 && data.headline.size() <= 160
+        && data.contentSnippet is string
+        && data.contentSnippet.size() >= 1 && data.contentSnippet.size() <= 1200
+        && data.contentLength is number
+        && data.contentLength >= 15 && data.contentLength <= 15000
+        && data.prediction in ['REAL', 'FAKE']
+        && data.confidence is number
+        && data.confidence >= 0 && data.confidence <= 100
+        && data.riskLevel in ['Low', 'Moderate', 'High', 'Critical']
+        && data.svmMargin is number
+        && data.svmMargin >= -20 && data.svmMargin <= 20
+        && data.propagationScore is number
+        && data.propagationScore >= 0 && data.propagationScore <= 100
+        && data.summary is string
+        && data.summary.size() >= 1 && data.summary.size() <= 500
+        && data.explanation is string
+        && data.explanation.size() >= 1 && data.explanation.size() <= 1000
+        && data.topKeywords is list
+        && data.topKeywords.size() <= 10
+        && (data.topKeywords.size() == 0 || data.topKeywords[0] is string)
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: ContactMessage
+    function isValidContactMessage(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string
+        && data.name.size() >= 2 && data.name.size() <= 100
+        && data.email is string
+        && data.email.size() >= 5 && data.email.size() <= 160
+        && data.subject is string
+        && data.subject.size() >= 1 && data.subject.size() <= 120
+        && data.message is string
+        && data.message.size() >= 10 && data.message.size() <= 2000
+        && data.referenceId is string
+        && data.referenceId.size() >= 3 && data.referenceId.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    // Collection: users (strict PII isolation — owner get/create/update only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && incoming().keys().hasAll(['userId', 'displayName', 'email', 'organization', 'role', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'displayName', 'email', 'organization', 'role', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organization', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Collection: analyses (immutable per-user ML prediction history)
+    match /analyses/{analysisId} {
+      allow get: if isSignedIn() && isValidId(analysisId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(analysisId)
+        && incoming().keys().hasAll([
+          'ownerId', 'headline', 'contentSnippet', 'contentLength',
+          'prediction', 'confidence', 'riskLevel', 'svmMargin',
+          'propagationScore', 'summary', 'explanation', 'topKeywords', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'headline', 'contentSnippet', 'contentLength',
+          'prediction', 'confidence', 'riskLevel', 'svmMargin',
+          'propagationScore', 'summary', 'explanation', 'topKeywords', 'createdAt'
+        ])
+        && isValidNewsAnalysis(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(analysisId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection: contactMessages (per-user contact inquiry log)
+    match /contactMessages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(messageId)
+        && incoming().keys().hasAll(['ownerId', 'name', 'email', 'subject', 'message', 'referenceId', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'email', 'subject', 'message', 'referenceId', 'createdAt'])
+        && isValidContactMessage(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

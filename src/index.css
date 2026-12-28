@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-navy-950: #070F24;
+  --color-navy-900: #0B1633;
+  --color-navy-800: #14254E;
+  --color-navy-700: #1E366D;
+  --color-ice-50: #F8FAFF;
+  --color-ice-100: #F1F5FF;
+  --color-ice-200: #E2E8F8;
+  --color-sky-brand: #0891B2;
+  --color-sky-glow: #22D3EE;
+  --color-indigo-brand: #4F46E5;
+  --color-violet-brand: #7C3AED;
+  --color-rose-brand: #E11D48;
+  --color-emerald-brand: #059669;
+  --color-amber-brand: #D97706;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #F4F7FE;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+  }
+}
+
+.mp-canvas-bg {
+  background-color: #F4F7FE;
+  background-image:
+    radial-gradient(at 8% 4%, rgba(34, 211, 238, 0.11) 0px, transparent 42%),
+    radial-gradient(at 92% 8%, rgba(124, 58, 237, 0.10) 0px, transparent 46%),
+    radial-gradient(at 52% 96%, rgba(79, 70, 229, 0.08) 0px, transparent 50%);
+  background-attachment: fixed;
+}
+
+.mp-hero-gradient {
+  background: linear-gradient(135deg, #070F24 0%, #10204A 52%, #24195C 100%);
+}
+
+.mp-cta-gradient {
+  background: linear-gradient(135deg, #4F46E5 0%, #0891B2 100%);
+  box-shadow: 0 6px 18px -4px rgba(79, 70, 229, 0.42);
+}
+
+.mp-cta-gradient:hover {
+  background: linear-gradient(135deg, #4338CA 0%, #0E7490 100%);
+  box-shadow: 0 8px 22px -4px rgba(79, 70, 229, 0.55);
+}
+
+.mp-accent-bar {
+  background: linear-gradient(90deg, #06B6D4 0%, #4F46E5 50%, #7C3AED 100%);
+}
+
+.mp-text-gradient {
+  background: linear-gradient(90deg, #0891B2 0%, #4F46E5 55%, #7C3AED 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

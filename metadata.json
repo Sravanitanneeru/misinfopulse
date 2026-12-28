@@ -1,0 +1,6 @@
+{
+  "name": "Misinfo Pulse",
+  "description": "AI-powered fake news detection and misinformation analysis system powered by NLP, TF-IDF vectorization, and a Linear Support Vector Machine (SVM).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
